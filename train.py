@@ -42,8 +42,17 @@ for name, model in MODELS.items():
     )
     print(results[-1])
 
+# The app's model again, asked "who should we contact?" with a stricter or looser cut-off each time
+chances = build(X).fit(X_train, y_train).predict_proba(X_test)[:, 1]
+cutoffs = []
+for percent in range(10, 91, 5):
+    contact = chances >= percent / 100
+    cutoffs.append(
+        {"percent": percent, "caught": int((contact & (y_test == 1)).sum()), "false_alarms": int((contact & (y_test == 0)).sum())}
+    )
+
 stay_guess = round(1 - y_test.mean(), 4)
 Path(__file__).with_name("results.json").write_text(
-    json.dumps({"tested_on": len(y_test), "always_guess_stay": stay_guess, "models": results}, indent=2) + "\n"
+    json.dumps({"tested_on": len(y_test), "left": int(y_test.sum()), "always_guess_stay": stay_guess, "models": results, "cutoffs": cutoffs}, indent=2) + "\n"
 )
 print("Always guessing 'stays' would be right", stay_guess)

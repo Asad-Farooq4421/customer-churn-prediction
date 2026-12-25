@@ -1,5 +1,6 @@
 {
   "tested_on": 1409,
+  "left": 374,
   "always_guess_stay": 0.7346,
   "models": [
     {
@@ -37,6 +38,93 @@
       "missed": 180,
       "false_alarms": 135,
       "stayed_right": 900
+    }
+  ],
+  "cutoffs": [
+    {
+      "percent": 10,
+      "caught": 354,
+      "false_alarms": 518
+    },
+    {
+      "percent": 15,
+      "caught": 342,
+      "false_alarms": 436
+    },
+    {
+      "percent": 20,
+      "caught": 320,
+      "false_alarms": 365
+    },
+    {
+      "percent": 25,
+      "caught": 303,
+      "false_alarms": 306
+    },
+    {
+      "percent": 30,
+      "caught": 282,
+      "false_alarms": 261
+    },
+    {
+      "percent": 35,
+      "caught": 264,
+      "false_alarms": 222
+    },
+    {
+      "percent": 40,
+      "caught": 250,
+      "false_alarms": 190
+    },
+    {
+      "percent": 45,
+      "caught": 230,
+      "false_alarms": 152
+    },
+    {
+      "percent": 50,
+      "caught": 209,
+      "false_alarms": 109
+    },
+    {
+      "percent": 55,
+      "caught": 173,
+      "false_alarms": 82
+    },
+    {
+      "percent": 60,
+      "caught": 150,
+      "false_alarms": 59
+    },
+    {
+      "percent": 65,
+      "caught": 115,
+      "false_alarms": 39
+    },
+    {
+      "percent": 70,
+      "caught": 69,
+      "false_alarms": 24
+    },
+    {
+      "percent": 75,
+      "caught": 28,
+      "false_alarms": 10
+    },
+    {
+      "percent": 80,
+      "caught": 10,
+      "false_alarms": 3
+    },
+    {
+      "percent": 85,
+      "caught": 1,
+      "false_alarms": 0
+    },
+    {
+      "percent": 90,
+      "caught": 0,
+      "false_alarms": 0
     }
   ]
 }

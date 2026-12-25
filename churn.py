@@ -1,4 +1,4 @@
-"""Loads the customer data and builds the churn model. Used by both train.py and app.py."""
+"""Loads the customer data and builds the churn model. Used by both train.py and server.py."""
 
 from pathlib import Path
 
@@ -38,14 +38,15 @@ def build(X, model=None):
     return Pipeline([("prepare", prepare), ("model", LogisticRegression(max_iter=1000) if model is None else model)])
 
 
-def reasons(pipeline, X_train, customer):
-    """How much each detail moves this customer's score away from the average customer.
+def reasons(pipeline, X_train, customers):
+    """How much each detail moves each customer's score away from the average customer.
 
-    Above zero pushes towards leaving, below zero towards staying. This is exact for
-    logistic regression, because its score is a plain sum of one part per input column.
+    Returns one row per customer and one column per detail. Above zero pushes towards
+    leaving, below zero towards staying. This is exact for logistic regression, because
+    its score is a plain sum of one part per input column.
     """
     prepare, model = pipeline["prepare"], pipeline["model"]
-    parts = (prepare.transform(customer)[0] - prepare.transform(X_train).mean(axis=0)) * model.coef_[0]
+    parts = (prepare.transform(customers) - prepare.transform(X_train).mean(axis=0)) * model.coef_[0]
     source = []
     for name, _, columns in prepare.transformers_:
         if name == "numbers":
@@ -53,4 +54,4 @@ def reasons(pipeline, X_train, customer):
         elif name == "categories":
             for column, values in zip(columns, prepare.named_transformers_[name].categories_):
                 source += [column] * len(values)
-    return pd.Series(parts).groupby(source).sum()
+    return pd.DataFrame(parts, columns=source, index=customers.index).T.groupby(level=0).sum().T

@@ -37,5 +37,4 @@ logs/
 
 # Streamlit
 
-# Streamlit keys, never commit these
-.streamlit/secrets.toml
+.pytest_cache/

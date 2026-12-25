@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer churn prediction</title>
+  <meta name="description" content="See how likely a phone and internet customer is to leave, why, and what might change it.">
+  <meta name="theme-color" content="#12362b">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Customer churn prediction</h1>
+    <nav role="tablist" aria-label="Sections">
+      <button role="tab" id="tab-one" aria-controls="one" aria-selected="true">One customer</button>
+      <button role="tab" id="tab-list" aria-controls="list" aria-selected="false" tabindex="-1">Customer list</button>
+      <button role="tab" id="tab-proof" aria-controls="proof" aria-selected="false" tabindex="-1">How good is it?</button>
+    </nav>
+  </header>
+
+  <main>
+    <p id="problem" class="problem" role="alert" hidden></p>
+
+    <section id="one" role="tabpanel" aria-labelledby="tab-one" class="split">
+      <form id="customer">
+        <h2>Describe the customer</h2>
+        <div id="main-fields"></div>
+        <details>
+          <summary>More details</summary>
+          <div id="more-fields"></div>
+        </details>
+      </form>
+
+      <div class="sheet" aria-live="polite" aria-busy="true" id="result">
+        <div class="dial">
+          <svg viewBox="0 0 320 178" aria-hidden="true">
+            <path class="track" d="M28 164A132 132 0 0 1 292 164" pathLength="100"/>
+            <path class="fill" id="fill" d="M28 164A132 132 0 0 1 292 164" pathLength="100"/>
+            <g id="average-mark"><path d="M160 14V46"/></g>
+          </svg>
+          <div class="reading"><strong id="chance">0%</strong><span>chance of leaving</span></div>
+        </div>
+        <p id="verdict" class="verdict"></p>
+
+        <h3>Why</h3>
+        <ul id="reasons" class="reasons"></ul>
+        <p class="key"><span class="leave">Pushes towards leaving</span><span class="stay">Pushes towards staying</span></p>
+
+        <div id="what-if-block">
+          <h3>What if one thing changed?</h3>
+          <ul id="what-if" class="what-if"></ul>
+          <p class="note">Everything else stays the same, including the bill. These are patterns in past customers, not a promise that the change would work.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="list" role="tabpanel" aria-labelledby="tab-list" hidden>
+      <div class="intro">
+        <div>
+          <h2>Who is most at risk?</h2>
+          <p>Upload a CSV file of customers to rank them, or try it with <span id="sample-size">1,409</span> customers the model has never seen.</p>
+        </div>
+        <div class="actions">
+          <button class="button strong" id="sample">Try the sample</button>
+          <label class="button" for="file">Upload a CSV</label>
+          <input type="file" id="file" accept=".csv,text/csv">
+        </div>
+      </div>
+      <p class="note">The file needs the same columns as the <a href="template.csv" download>template</a>. It is read once to work out the scores and is not saved.</p>
+
+      <div id="ranking" hidden>
+        <div class="bands" id="bands" role="group" aria-label="Show customers by risk"></div>
+        <div class="tools">
+          <p id="showing"></p>
+          <button class="button" id="download">Download as CSV</button>
+        </div>
+        <div class="sheet table">
+          <table>
+            <thead><tr><th>Customer</th><th>Chance of leaving</th><th>Main reasons</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <button class="button" id="more">Show 50 more</button>
+      </div>
+    </section>
+
+    <section id="proof" role="tabpanel" aria-labelledby="tab-proof" hidden>
+      <div class="intro">
+        <div>
+          <h2>Tested on <span id="tested"></span> customers it had never seen</h2>
+          <p id="summary"></p>
+        </div>
+      </div>
+      <div class="split even">
+        <div>
+          <h3>Four models compared</h3>
+          <ul id="models" class="models"></ul>
+          <p class="note" id="baseline"></p>
+        </div>
+        <div class="sheet">
+          <h3>Who should be contacted?</h3>
+          <p>A lower limit finds more of the customers who leave, but also bothers more who would have stayed.</p>
+          <label for="cutoff">Contact customers above <output id="cutoff-value"></output></label>
+          <input type="range" id="cutoff" min="10" max="90" step="5" value="50">
+          <dl class="counts">
+            <div><dt>Leavers found</dt><dd id="caught"></dd></div>
+            <div><dt>Leavers missed</dt><dd id="missed"></dd></div>
+            <div><dt>Contacted for nothing</dt><dd id="alarms"></dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Trained on the public IBM Telco dataset. Built by <a href="https://github.com/Asad-Farooq4421/customer-churn-prediction">Asad Farooq</a>.</p>
+  </footer>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

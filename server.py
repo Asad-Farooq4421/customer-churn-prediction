@@ -5,6 +5,7 @@ Run:  uvicorn server:app --reload     then open http://127.0.0.1:8000
 
 import io
 import json
+import mimetypes
 from pathlib import Path
 from typing import Literal
 
@@ -14,6 +15,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from churn import NUMBERS, build, load_data, reasons, split
+
+# Some Windows computers label this file type wrongly, and browsers then refuse to run it
+mimetypes.add_type("text/javascript", ".js")
 
 HERE = Path(__file__).parent
 MAX_FILE = 5_000_000  # bytes

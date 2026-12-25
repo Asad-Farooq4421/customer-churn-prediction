@@ -1,293 +1,201 @@
-import streamlit as st
+import json
+from pathlib import Path
+
 import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
+import plotly.graph_objects as go
+import streamlit as st
 
-st.set_page_config(
-    page_title="Customer Churn Predictor",
-    page_icon="📊",
-    layout="wide",
-    initial_sidebar_state="expanded"
-)
+from churn import build, load_data, reasons, split
 
-# Enhanced location-based churn reduction strategies
-LOCATION_STRATEGIES = {
-    "North America": {
-        "high_churn_factors": ["Month-to-month contracts", "Electronic check payments", "No loyalty discounts"],
-        "suggestions": [
-            "Offer 12-month contract discounts (save 15-20%)",
-            "Promote automatic credit card payments with $5 monthly discount",
-            "Introduce referral program: $50 credit for both parties",
-            "Bundle services: Internet + TV + Phone packages"
-        ],
-        "local_offers": [
-            "Free premium channel for 3 months",
-            "Waived installation fees for contract renewal",
-            "Mobile data boost promotions"
-        ]
-    },
-    "Europe": {
-        "high_churn_factors": ["High monthly charges", "Lack of service bundles", "Contract flexibility"],
-        "suggestions": [
-            "Introduce flexible 6-month contracts",
-            "Create family bundles with multiple device support",
-            "Offer EU-wide roaming packages",
-            "Data rollover plans for unused bandwidth"
-        ],
-        "local_offers": [
-            "Local sports channel packages",
-            "Multi-language customer support",
-            "Cultural content streaming add-ons"
-        ]
-    },
-    "Asia Pacific": {
-        "high_churn_factors": ["Competitive pricing pressure", "Mobile-first preferences", "Service reliability"],
-        "suggestions": [
-            "Mobile app exclusive discounts",
-            "Pay-as-you-go data top-ups",
-            "Free social media data packages",
-            "Gamified loyalty rewards program"
-        ],
-        "local_offers": [
-            "Free popular streaming service subscriptions",
-            "Mobile gaming data packs",
-            "Local festival special offers"
-        ]
-    },
-    "Latin America": {
-        "high_churn_factors": ["Payment flexibility", "Family plans", "Mobile data needs"],
-        "suggestions": [
-            "Flexible payment plans (weekly/monthly options)",
-            "Family shared data pools",
-            "Mobile hotspot included in plans",
-            "Local content streaming bundles"
-        ],
-        "local_offers": [
-            "Free WhatsApp/Facebook data",
-            "Local music streaming services",
-            "Soccer match streaming packages"
-        ]
-    },
-    "Middle East & Africa": {
-        "high_churn_factors": ["Network reliability", "Device affordability", "Data costs"],
-        "suggestions": [
-            "Device installment plans with service",
-            "Off-peak data discounts",
-            "Community WiFi hotspot access",
-            "Data-saving mode optimizations"
-        ],
-        "local_offers": [
-            "Free educational content access",
-            "Local news and entertainment packages",
-            "Ramadan/Eid special data offers"
-        ]
-    }
+BLUE, CORAL, SOFT, LINE = "#8DB1F2", "#EBA37A", "#B3BDCF", "#3B475F"
+
+NAMES = {
+    "SeniorCitizen": "Age 65 or over",
+    "tenure": "Time and total paid",
+    "MonthlyCharges": "Monthly bill",
+    "gender": "Gender",
+    "Partner": "Has a partner",
+    "Dependents": "Has dependents",
+    "PhoneService": "Phone service",
+    "MultipleLines": "Phone lines",
+    "InternetService": "Internet type",
+    "OnlineSecurity": "Online security",
+    "OnlineBackup": "Online backup",
+    "DeviceProtection": "Device protection",
+    "TechSupport": "Tech support",
+    "StreamingTV": "TV streaming",
+    "StreamingMovies": "Film streaming",
+    "Contract": "Contract",
+    "PaperlessBilling": "Paperless billing",
+    "PaymentMethod": "Payment method",
 }
 
-def main():
-    st.title("🌍 Telecom Customer Churn Prediction Dashboard")
-    st.markdown("Predict which customers are likely to churn and take **location-specific** retention actions.")
-    
-    # Sidebar navigation
-    st.sidebar.title("Navigation")
-    app_mode = st.sidebar.selectbox("Choose App Mode", 
-                                   ["Single Prediction", "Location Strategies", "Model Analysis"])
-    
-    if app_mode == "Single Prediction":
-        single_prediction()
-    elif app_mode == "Location Strategies":
-        location_strategies()
-    else:
-        model_analysis()
+st.set_page_config(page_title="Customer churn prediction", layout="wide")
 
-def single_prediction():
-    st.header("🔮 Single Customer Prediction")
-    st.markdown("Enter customer details to get churn probability and **location-specific retention strategies**")
-    
-    col1, col2, col3 = st.columns(3)
-    
-    with col1:
-        tenure = st.slider("Tenure (months)", 0, 72, 12)
-        monthly_charges = st.slider("Monthly Charges ($)", 18.0, 120.0, 65.0)
-        location = st.selectbox("Customer Region", list(LOCATION_STRATEGIES.keys()))
-    
-    with col2:
-        contract = st.selectbox("Contract Type", ["Month-to-month", "One year", "Two year"])
-        payment_method = st.selectbox("Payment Method", 
-                                   ["Electronic check", "Mailed check", 
-                                    "Bank transfer (automatic)", "Credit card (automatic)"])
-        online_security = st.selectbox("Online Security", ["No", "Yes", "No internet service"])
-    
-    with col3:
-        multiple_lines = st.selectbox("Multiple Lines", ["No", "Yes", "No phone service"])
-        partner = st.selectbox("Has Partner", ["Yes", "No"])
-        dependents = st.selectbox("Has Dependents", ["Yes", "No"])
-    
-    if st.button("Get Churn Prediction & Strategies"):
-        # Calculate risk score based on inputs
-        risk_score = 0.3  # Base risk
-        
-        # Risk factors
-        if contract == "Month-to-month":
-            risk_score += 0.25
-        if payment_method == "Electronic check":
-            risk_score += 0.20
-        if online_security == "No":
-            risk_score += 0.15
-        if tenure < 6:
-            risk_score += 0.10
-        if multiple_lines == "Yes":
-            risk_score += 0.05
-            
-        probability = min(risk_score, 0.95)
-        
-        # Display results
-        st.subheader("📊 Prediction Results")
-        col1, col2 = st.columns(2)
-        
-        with col1:
-            st.metric("Churn Probability", f"{probability:.1%}")
-            
-            # Risk level
-            if probability < 0.3:
-                risk_level = "🟢 Low Risk"
-                recommendation = "Standard service - monitor periodically"
-            elif probability < 0.7:
-                risk_level = "🟡 Medium Risk" 
-                recommendation = "Proactive outreach recommended"
-            else:
-                risk_level = "🔴 High Risk"
-                recommendation = "Immediate retention action required"
-            
-            st.metric("Risk Level", risk_level)
-            st.info(f"**Recommendation:** {recommendation}")
-        
-        with col2:
-            st.write("**🎯 Key Risk Factors:**")
-            factors = []
-            if contract == "Month-to-month":
-                factors.append("Month-to-month contract")
-            if payment_method == "Electronic check":
-                factors.append("Electronic check payment")
-            if online_security == "No":
-                factors.append("No online security")
-            if tenure < 6:
-                factors.append("New customer (low tenure)")
-            if multiple_lines == "Yes":
-                factors.append("Multiple phone lines")
-                
-            for factor in factors[:3]:
-                st.write(f"• {factor}")
-        
-        # Location-based strategies
-        st.subheader(f"📍 {location} - Specific Retention Strategies")
-        location_data = LOCATION_STRATEGIES[location]
-        
-        col1, col2 = st.columns(2)
-        
-        with col1:
-            st.write("**💡 Recommended Actions:**")
-            for i, suggestion in enumerate(location_data["suggestions"][:3], 1):
-                st.write(f"{i}. {suggestion}")
-        
-        with col2:
-            st.write("**🎁 Localized Offers:**")
-            for offer in location_data["local_offers"]:
-                st.write(f"• {offer}")
-        
-        # Visual risk meter
-        st.subheader("📈 Risk Visualization")
-        fig, ax = plt.subplots(figsize=(10, 3))
-        colors = ['green', 'yellow', 'red']
-        risk_ranges = [(0, 0.3), (0.3, 0.7), (0.7, 1.0)]
-        
-        for i, (start, end) in enumerate(risk_ranges):
-            ax.barh([0], [end-start], left=start, color=colors[i], alpha=0.6, 
-                   label=f'{start*100:.0f}-{end*100:.0f}%')
-        
-        ax.axvline(x=probability, color='black', linestyle='-', linewidth=2, label=f'Current: {probability:.1%}')
-        ax.set_xlim(0, 1)
-        ax.set_xlabel('Churn Probability')
-        ax.set_title('Churn Risk Meter')
-        ax.legend()
-        st.pyplot(fig)
 
-def location_strategies():
-    st.header("🌍 Regional Churn Reduction Strategies")
-    st.markdown("**Location-specific approaches** to reduce customer churn based on regional preferences and market conditions")
-    
-    selected_region = st.selectbox("Select Region", list(LOCATION_STRATEGIES.keys()))
-    
-    region_data = LOCATION_STRATEGIES[selected_region]
-    
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        st.subheader("🎯 Common Churn Factors")
-        for factor in region_data["high_churn_factors"]:
-            st.write(f"• {factor}")
-        
-        st.subheader("💡 Strategic Recommendations")
-        for i, suggestion in enumerate(region_data["suggestions"], 1):
-            st.write(f"{i}. {suggestion}")
-    
-    with col2:
-        st.subheader("🎁 Localized Offers")
-        for offer in region_data["local_offers"]:
-            st.write(f"• {offer}")
-        
-        st.subheader("📊 Implementation Tips")
-        st.write("""
-        - **Train local teams** on regional preferences
-        - **Customize marketing** for cultural relevance  
-        - **Monitor local competitor** pricing
-        - **Adapt to regional** payment preferences
-        - **Consider local holidays** in promotions
-        - **Localize customer support** languages
-        """)
-    
-    # Regional comparison
-    st.subheader("🌐 Quick Regional Comparison")
-    comparison_data = []
-    for region, data in LOCATION_STRATEGIES.items():
-        comparison_data.append({
-            "Region": region,
-            "Primary Focus": data["high_churn_factors"][0],
-            "Key Strategy": data["suggestions"][0],
-            "Local Offers": len(data["local_offers"])
-        })
-    
-    comparison_df = pd.DataFrame(comparison_data)
-    st.dataframe(comparison_df, use_container_width=True)
+@st.cache_resource
+def get_model():
+    X, y = load_data()
+    X_train, _, y_train, _ = split(X, y)
+    return build(X).fit(X_train, y_train), X_train, y.mean()
 
-def model_analysis():
-    st.header("📊 Model Performance Analysis")
-    
-    col1, col2 = st.columns(2)
-    
-    with col1:
-        st.subheader("Model Metrics")
-        st.metric("Accuracy", "79.7%")
-        st.metric("Precision (Churn)", "63.3%")
-        st.metric("Recall (Churn)", "56.2%")
-        st.metric("AUC Score", "84.5%")
-    
-    with col2:
-        st.subheader("Business Impact")
-        st.metric("Churn Detection Rate", "56.2%")
-        st.metric("False Positive Rate", "11.8%")
-        st.metric("Customers Analyzed", "7,043")
-        st.metric("Model Type", "Logistic Regression")
-    
-    st.subheader("Key Insights")
-    st.write("""
-    - **Payment Method** is the strongest predictor of churn
-    - **Month-to-month contracts** have significantly higher churn risk  
-    - Customers without **Online Security** are more likely to churn
-    - The model identifies **56% of churning customers** with only **12% false alarms**
-    - **Location-based strategies** can improve retention by 15-25%
-    - **New customers** (low tenure) are highest risk category
-    """)
 
-if __name__ == "__main__":
-    main()
+@st.cache_data
+def get_results():
+    return json.loads(Path(__file__).with_name("results.json").read_text())
+
+
+def plain_chart(figure, height):
+    figure.update_layout(
+        height=height,
+        margin=dict(l=0, r=0, t=8, b=0),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color=SOFT, size=15),
+        showlegend=False,
+        bargap=0.35,
+    )
+    st.plotly_chart(figure, width="stretch", config={"displayModeBar": False, "staticPlot": True})
+
+
+def customer_form():
+    yes_no = ["No", "Yes"]
+    st.subheader("The customer")
+    left, right = st.columns(2)
+    with left:
+        contract = st.selectbox("Contract", ["Month-to-month", "One year", "Two year"])
+        internet = st.selectbox("Internet type", ["Fiber optic", "DSL", "No"])
+        payment = st.selectbox(
+            "Payment method",
+            ["Electronic check", "Mailed check", "Bank transfer (automatic)", "Credit card (automatic)"],
+        )
+    with right:
+        tenure = st.slider("Months as a customer", 0, 72, 12)
+        monthly = st.slider("Monthly bill ($)", 18, 120, 80)
+        online = internet != "No"
+        security = st.selectbox("Online security", yes_no, disabled=not online)
+    with st.expander("More details"):
+        a, b = st.columns(2)
+        with a:
+            support = st.selectbox("Tech support", yes_no, disabled=not online)
+            backup = st.selectbox("Online backup", yes_no, disabled=not online)
+            protection = st.selectbox("Device protection", yes_no, disabled=not online)
+            tv = st.selectbox("TV streaming", yes_no, disabled=not online)
+            films = st.selectbox("Film streaming", yes_no, disabled=not online)
+            lines = st.selectbox("Phone lines", ["One", "More than one", "No phone service"])
+        with b:
+            senior = st.selectbox("Age 65 or over", yes_no)
+            gender = st.selectbox("Gender", ["Female", "Male"])
+            partner = st.selectbox("Has a partner", yes_no)
+            dependents = st.selectbox("Has dependents", yes_no)
+            paperless = st.selectbox("Paperless billing", ["Yes", "No"])
+
+    def add_on(answer):
+        return answer if online else "No internet service"
+
+    return pd.DataFrame(
+        [
+            {
+                "gender": gender,
+                "SeniorCitizen": int(senior == "Yes"),
+                "Partner": partner,
+                "Dependents": dependents,
+                "tenure": tenure,
+                "PhoneService": "No" if lines == "No phone service" else "Yes",
+                "MultipleLines": {"One": "No", "More than one": "Yes"}.get(lines, lines),
+                "InternetService": internet,
+                "OnlineSecurity": add_on(security),
+                "OnlineBackup": add_on(backup),
+                "DeviceProtection": add_on(protection),
+                "TechSupport": add_on(support),
+                "StreamingTV": add_on(tv),
+                "StreamingMovies": add_on(films),
+                "Contract": contract,
+                "PaperlessBilling": paperless,
+                "PaymentMethod": payment,
+                "MonthlyCharges": monthly,
+                "TotalCharges": tenure * monthly,
+            }
+        ]
+    )
+
+
+def show_prediction(model, X_train, average, customer):
+    chance = model.predict_proba(customer)[0, 1]
+    st.subheader("The prediction")
+    st.metric("Chance of leaving", f"{chance:.0%}")
+    st.progress(float(chance))
+    st.caption(f"Across all customers in the data, {average:.0%} left.")
+
+    st.markdown("**What moves this customer away from the average**")
+    top = reasons(model, X_train, customer)
+    # Total paid is just months times the bill, so show it together with time as a customer
+    top["tenure"] += top.pop("TotalCharges")
+    top = top[top.abs().sort_values(ascending=False).index][:6][::-1]
+    figure = go.Figure(
+        go.Bar(
+            x=top.values,
+            y=[NAMES[c] for c in top.index],
+            orientation="h",
+            marker_color=[CORAL if v > 0 else BLUE for v in top.values],
+        )
+    )
+    figure.update_xaxes(visible=False, zeroline=True)
+    figure.add_vline(x=0, line_color=LINE, line_width=2)
+    figure.update_yaxes(ticksuffix="  ")
+    plain_chart(figure, 270)
+    st.caption("Coral pushes towards leaving, blue towards staying. Longer bars matter more.")
+
+    if customer.at[0, "Contract"] == "Month-to-month":
+        other = customer.assign(Contract="One year")
+        st.info(
+            f"A customer with the same details on a one year contract would score "
+            f"{model.predict_proba(other)[0, 1]:.0%}. This is a pattern in the data. "
+            "It does not prove that changing the contract would keep them."
+        )
+
+
+def show_results(results):
+    best = max(results["models"], key=lambda m: m["accuracy"])
+    left_total = best["caught"] + best["missed"]
+    st.subheader(f"Tested on {results['tested_on']:,} customers the model had never seen")
+    a, b, c = st.columns(3)
+    a.metric("Right overall", f"{best['accuracy']:.1%}")
+    b.metric("Leavers it caught", f"{best['caught']} of {left_total}")
+    c.metric("False alarms", best["false_alarms"])
+    st.write(
+        f"Always guessing that a customer stays would be right {results['always_guess_stay']:.1%} of the time, "
+        f"so accuracy alone sounds better than it is. The model still misses {best['missed']} "
+        f"of the {left_total} customers who left."
+    )
+    st.markdown("**Accuracy of the four models compared**")
+    models = sorted(results["models"], key=lambda m: m["accuracy"])
+    figure = go.Figure(
+        go.Bar(
+            x=[m["accuracy"] for m in models],
+            y=[m["model"] for m in models],
+            orientation="h",
+            text=[f"{m['accuracy']:.1%}" for m in models],
+            textposition="outside",
+            cliponaxis=False,
+            marker_color=[CORAL if m is best else BLUE for m in models],
+        )
+    )
+    figure.update_xaxes(visible=False, range=[0, 1])
+    figure.update_yaxes(ticksuffix="  ")
+    plain_chart(figure, 250)
+    st.caption(f"{best['model']} did best, so the app uses it. It is also the easiest one to explain.")
+
+
+st.title("Customer churn prediction")
+st.write("Describe a phone and internet customer to see how likely they are to leave, and why.")
+model, X_train, average = get_model()
+predict, results = st.tabs(["Predict", "How good is it?"])
+with predict:
+    form, answer = st.columns([1, 1], gap="large")
+    with form:
+        customer = customer_form()
+    with answer:
+        show_prediction(model, X_train, average, customer)
+with results:
+    show_results(get_results())

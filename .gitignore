@@ -36,4 +36,6 @@ data/processed/
 logs/
 
 # Streamlit
-.streamlit/
+
+# Streamlit keys, never commit these
+.streamlit/secrets.toml

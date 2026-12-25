@@ -1,0 +1,15 @@
+pandas>=2.2
+numpy>=2.0
+scikit-learn>=1.5
+plotly>=6.0
+streamlit>=1.50
+
+# Only for train.py, which compares the four models
+xgboost>=2.0
+
+# Only for the notebooks
+imbalanced-learn>=0.12
+matplotlib>=3.8
+seaborn>=0.13
+joblib>=1.4
+jupyter>=1.0

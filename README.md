@@ -25,6 +25,14 @@ Always guessing "stays" would be right 73.5% of the time, so accuracy alone soun
 
 You need Python 3.11 or newer.
 
+The quick way, with nothing to install:
+
+    python demo.py
+
+Then open http://127.0.0.1:8000. The model runs inside the page, and gives the same numbers as the full version below.
+
+The full version, where Python trains the model and answers the page:
+
     pip install -r requirements.txt
     uvicorn server:app --reload
 
@@ -36,6 +44,10 @@ To compare the four models again, or to run the tests:
     python train.py
     python -m pytest
 
+After changing the data or the model, save it for the page again:
+
+    python export_model.py
+
 ## How it works
 
 | File | What it does |
@@ -43,8 +55,11 @@ To compare the four models again, or to run the tests:
 | `churn.py` | Loads the data, keeps 20% aside for testing, and builds the model |
 | `train.py` | Compares four models on that 20% and saves the scores to `results.json` |
 | `server.py` | The website's engine, built with FastAPI. It trains the model when it starts |
+| `export_model.py` | Saves the trained model's numbers to `web/model.json` |
 | `web/` | The page itself: plain HTML, CSS and JavaScript |
-| `tests/` | Checks the predictions, the reasons and the file upload |
+| `web/model.js` | Does the same sums in the browser when there is no server |
+| `demo.py` | Opens the page with nothing to install |
+| `tests/` | Checks the predictions, the reasons and the file upload, and that `web/model.json` matches the model |
 
 Logistic regression adds up one part per customer detail, so the reasons on screen are the model's real sums, not an estimate.
 
@@ -52,9 +67,11 @@ Logistic regression adds up one part per customer detail, so the reasons on scre
 
 `render.yaml` is ready for the free plan on [Render](https://render.com): choose New, then Blueprint, and pick this repository.
 
+The `web/` folder also works by itself on any host for plain files.
+
 ## Limits
 
 - The data is from one company at one moment, so it may not fit another business.
-- Uploaded files are read in memory and not saved, but do not upload real customer names or contact details.
+- Uploaded files are read in memory and not saved (without the server they never leave the browser), but do not upload real customer names or contact details.
 - The reasons and the "what if" results are patterns in the data. They do not prove what makes people leave, or that a change would keep them.
 - The notebooks show my first version, which reached 79.6% to 79.7%. Some of its data preparation steps were not saved, so `train.py` replaces it.

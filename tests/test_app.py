@@ -1,3 +1,6 @@
+import json
+
+import numpy as np
 import pandas as pd
 from fastapi.testclient import TestClient
 
@@ -45,3 +48,25 @@ def test_bad_files_get_a_clear_message():
 def test_saved_results_match_the_model():
     best = server.RESULTS["models"][0]
     assert abs((server.model.predict(server.X_test) == server.y_test).mean() - best["accuracy"]) < 1e-9
+
+
+def test_the_browser_copy_matches_the_model():
+    """Fails when the model has changed but export_model.py was not run again."""
+    saved = json.loads((server.HERE / "web/model.json").read_text(encoding="utf-8"))
+    total = saved["intercept"]
+    for column, n in saved["numbers"].items():
+        total += (server.X_test[column] - n["mean"]) / n["scale"] * n["weight"]
+    for column, answers in saved["answers"].items():
+        total += server.X_test[column].map({answer: a["weight"] for answer, a in answers.items()})
+    assert np.abs(1 / (1 + np.exp(-total)) - server.chance_of(server.X_test)).max() < 1e-6
+
+    # The average must be right too, because the reasons are measured from it
+    prepared = server.model["prepare"].transform(server.X_train).mean(axis=0)
+    parts = [*saved["numbers"].values(), *(a for answers in saved["answers"].values() for a in answers.values())]
+    assert np.abs(prepared - [p["average"] for p in parts]).max() < 1e-6
+    assert saved["results"] == server.RESULTS
+
+    chances = {i: chance for i, chance, _ in saved["sample"]["rows"]}
+    rows = client.get("/api/sample").json()["rows"]
+    assert len(chances) == len(rows)
+    assert all(abs(chances[r["id"]] - r["chance"]) < 2e-4 for r in rows)  # both are rounded to 4 places

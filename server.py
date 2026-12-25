@@ -1,5 +1,7 @@
 """The website: serves the page in web/ and answers its questions with the churn model.
 
+web/model.js repeats these answers for the page without a server, so change both together.
+
 Run:  uvicorn server:app --reload     then open http://127.0.0.1:8000
 """
 
@@ -173,7 +175,8 @@ async def customer_list(request: Request):
         if len(body) > MAX_FILE:
             raise HTTPException(413, "This file is larger than 5 MB. Split it into smaller files and try again.")
     try:
-        table = pd.read_csv(io.BytesIO(bytes(body)), keep_default_na=False)
+        # Everything is read as text first, so an ID such as 007 keeps its zeros
+        table = pd.read_csv(io.BytesIO(bytes(body)), dtype=str, keep_default_na=False, index_col=False)
     except Exception as error:
         raise HTTPException(422, "This file could not be read. Save it as a CSV file and try again.") from error
     if table.empty:
@@ -186,6 +189,7 @@ async def customer_list(request: Request):
     for column in NUMBERS:
         blank_is_zero = customers[column].astype(str).str.strip().replace("", "0" if column == "TotalCharges" else "x")
         customers[column] = pd.to_numeric(blank_is_zero, errors="coerce")
+        customers[column] = customers[column].replace([float("inf"), float("-inf")], float("nan"))
         if customers[column].isna().any():
             row = customers.index[customers[column].isna()][0] + 2  # line 1 of the file is the header
             raise HTTPException(422, f"Line {row} needs a number in the column {column}.")

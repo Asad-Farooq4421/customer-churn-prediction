@@ -1,4 +1,4 @@
-// Draws the page and asks server.py for every number on it.
+// Draws the page. Every number on it comes from server.py, or from model.js when there is no server.
 
 const $ = (id) => document.getElementById(id);
 const percent = (x) => `${Math.round(x * 100)}%`;
@@ -30,6 +30,32 @@ async function ask(url, options) {
   }
   return answer;
 }
+
+// Both of these answer the same questions with the same numbers
+const server = {
+  predict: (customer) =>
+    ask('api/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(customer),
+    }),
+  sample: () => ask('api/sample'),
+  list: (file) => ask('api/list', { method: 'POST', body: file }),
+};
+
+async function findModel() {
+  const info = await ask('api/info').catch(() => null);
+  if (info?.results) return { ...server, info };
+  try {
+    const { load } = await import('./model.js');
+    const local = await load();
+    $('file-note').textContent = 'It stays in your browser: it is not sent anywhere and not saved.';
+    return local;
+  } catch {
+    throw new Error('The model did not load. Check your connection, then reload the page.');
+  }
+}
+const ready = findModel();
 
 /* Tabs */
 
@@ -123,11 +149,7 @@ async function predict() {
   const mine = ++latest;
   $('result').setAttribute('aria-busy', 'true');
   try {
-    const answer = await ask('api/predict', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(customer),
-    });
+    const answer = await (await ready).predict(customer);
     if (mine !== latest) return; // a newer question has been asked since
     say('');
     show(answer);
@@ -199,10 +221,10 @@ let band = null;
 let limit = 50;
 const chosen = () => (band ? everyone.filter((r) => band.test(r.chance)) : everyone);
 
-async function rank(request, button) {
+async function rank(question, button) {
   button.disabled = true;
   try {
-    everyone = (await request()).rows;
+    everyone = (await question(await ready)).rows;
     band = null;
     limit = 50;
     say('');
@@ -243,10 +265,10 @@ function drawRanking() {
   $('more').hidden = rows.length <= limit;
 }
 
-$('sample').onclick = () => rank(() => ask('api/sample'), $('sample'));
+$('sample').onclick = () => rank((model) => model.sample(), $('sample'));
 $('file').onchange = () => {
   const [file] = $('file').files;
-  if (file) rank(() => ask('api/list', { method: 'POST', body: file }), $('sample'));
+  if (file) rank((model) => model.list(file), $('sample'));
   $('file').value = '';
 };
 $('more').onclick = () => {
@@ -289,8 +311,8 @@ function drawProof(results) {
   draw();
 }
 
-ask('api/info')
-  .then((info) => {
+ready
+  .then(({ info }) => {
     average = info.average;
     $('average-mark').style.transform = `rotate(${(average - 0.5) * 180}deg)`;
     drawProof(info.results);
